@@ -68,6 +68,16 @@ For an existing checkout missing dependencies, run `git submodule update --init 
 | `build.bat Release docs` | Generate API documentation with Doxygen installed on PATH |
 | `build.bat Release all` | Build, generate prebuilt content, package both applications and generate documentation if Doxygen is available |
 
+The optional third argument selects the Visual Studio installation. Use `vs2026` for the stable 2026 tools, `insiders` for the 2026 Insiders tools, or `vs2022` for Visual Studio 2022. The default `auto` prefers stable 2026, then Insiders, then 2022.
+
+```bat
+build.bat Release build vs2026
+build.bat Release build insiders
+build.bat Release open insiders
+```
+
+The `open` action generates the solution and opens it in the chosen IDE. If Insiders is installed without its C++ tools, Insiders mode uses stable 2026 Build Tools for compilation and can still open the solution in the Insiders IDE. Install the C++ workload in Insiders to use its own compiler. Separate build directories are used when different compiler installations are selected.
+
 The first argument also accepts `RelWithDebInfo` and `MinSizeRel`. Each configuration has its own output directory. The first configuration can take several minutes while CMake checks external libraries.
 
 Release outputs are in `Build\Win64-Release` under the following paths.
