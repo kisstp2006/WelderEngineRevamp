@@ -4,6 +4,14 @@ The Welder Engine is a cross platform game engine that can be used to make simul
 
 ![Editor](https://github.com/WelderFoundation/Media/blob/main/Editor/Editor-MineCartLevel2_2.png?raw=true)
 
+## Licensing
+
+**Original code — MIT License.** The original Welder Engine code through and including commit [`0ec92e7`](https://github.com/WelderFoundation/WelderEngineRevamp/commit/0ec92e79678bbcd7591ad67dcb10ac0bf5e3905f) remains available under the [MIT License](LICENSE.md). Later changes do not affect the rights granted under that license for the original code.
+
+**New contributions — Proprietary. All rights reserved.** All original additions and modifications introduced in every subsequent commit to this project are proprietary. No permission to use, copy, modify, or distribute those contributions is granted without express authorization from the respective copyright holders.
+
+Third-party components remain subject to their own licenses.
+
 # Features
 
 ## Editor
