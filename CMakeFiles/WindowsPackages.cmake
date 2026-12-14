@@ -1,0 +1,43 @@
+# Invoked by the WelderPackages target with the two runtime directories.
+cmake_minimum_required(VERSION 3.25.1)
+if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/CMakeCache.txt" OR
+   NOT EXISTS "${WelderEditor}/WelderEditor.exe" OR
+   NOT EXISTS "${WelderLauncher}/WelderLauncher.exe")
+  message(FATAL_ERROR "Run build.bat Release pack from a complete checkout.")
+endif()
+
+set(root "${CMAKE_CURRENT_LIST_DIR}/..")
+set(packages "${CMAKE_CURRENT_BINARY_DIR}/Packages")
+set(stage "${CMAKE_CURRENT_BINARY_DIR}/PackageStage")
+file(MAKE_DIRECTORY "${packages}")
+foreach(app WelderEditor WelderLauncher)
+  set(dest "${stage}/${app}")
+  set(name "${app}.${version}.zip")
+  set(libraries FragmentCore Loading Core)
+  file(REMOVE_RECURSE "${dest}")
+  file(COPY "${root}/Data" "${root}/.welder" "${root}/LICENSE.md" "${root}/README.md" DESTINATION "${dest}")
+  if(app STREQUAL "WelderEditor")
+    list(APPEND libraries UiWidget EditorUi Editor Fallback)
+    file(COPY "${root}/LauncherTemplates" DESTINATION "${dest}")
+    set(editor_name "${name}")
+  else()
+    list(APPEND libraries Launcher)
+    file(COPY "${stage}/WelderEditor/" DESTINATION "${dest}/Build/IncludedBuilds/${editor_name}")
+  endif()
+
+  foreach(lib IN LISTS libraries)
+    foreach(path Resources Build/PrebuiltContent/Version-${revision})
+      if(IS_DIRECTORY "${root}/${path}/${lib}")
+        file(COPY "${root}/${path}/${lib}" DESTINATION "${dest}/${path}")
+      endif()
+    endforeach()
+  endforeach()
+  file(COPY "${${app}}/" DESTINATION "${dest}"
+    REGEX "[.](pdb|ilk|lib|exp|cmake)$" EXCLUDE)
+  if(NOT EXISTS "${dest}/${app}.exe")
+    message(FATAL_ERROR "Missing ${app}.exe")
+  endif()
+  message(STATUS "Creating ${packages}/${name}")
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cf "${packages}/${name}" --format=zip .
+    WORKING_DIRECTORY "${dest}" COMMAND_ERROR_IS_FATAL ANY)
+endforeach()

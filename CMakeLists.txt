@@ -26,6 +26,70 @@ endif()
 
 project(Welder)
 
+if(WELDER_WINDOWS_BUILD)
+  if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "Install Visual Studio with Desktop development with C++ (x64) and a Windows SDK.")
+  endif()
+  file(STRINGS "${CMAKE_SOURCE_DIR}/.gitmodules" modules REGEX "path = ")
+  foreach(module IN LISTS modules)
+    string(REGEX REPLACE "^.*path = " "" path "${module}")
+    file(GLOB entries "${CMAKE_SOURCE_DIR}/${path}/*")
+    if(NOT entries)
+      message(FATAL_ERROR "Missing ${path}. Run git submodule update --init --recursive before building.")
+    endif()
+  endforeach()
+
+  set(WELDER_HOSTOS Windows)
+  set(WELDER_TARGETOS Windows)
+  set(WELDER_PLATFORM Windows)
+  set(WELDER_TOOLCHAIN MSVC)
+  set(WELDER_ARCHITECTURE x64)
+  set(WELDER_BRANCH local)
+  set(WELDER_REVISION 0)
+  set(WELDER_CHANGESET 0000000000000000000000000000000000000000)
+  string(TIMESTAMP commit_date "%Y-%m-%d" UTC)
+  if(NOT DEFINED WELDER_MS_SINCE_EPOCH)
+    string(TIMESTAMP now "%s%f" UTC)
+    string(SUBSTRING "${now}" 0 13 build_time)
+    set(WELDER_MS_SINCE_EPOCH "${build_time}" CACHE INTERNAL "First configure time in milliseconds")
+  endif()
+  set(WELDER_MAJOR_VERSION 0)
+  set(WELDER_MINOR_VERSION 0)
+  set(WELDER_PATCH_VERSION 0)
+
+  find_package(Git QUIET)
+  if(Git_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+    function(welder_git var)
+      execute_process(COMMAND "${GIT_EXECUTABLE}" ${ARGN}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE value
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE result)
+      if(result EQUAL 0 AND NOT value STREQUAL "")
+        set(${var} "${value}" PARENT_SCOPE)
+      endif()
+    endfunction()
+    welder_git(WELDER_BRANCH rev-parse --abbrev-ref HEAD)
+    welder_git(WELDER_REVISION rev-list --count HEAD)
+    welder_git(WELDER_CHANGESET rev-parse --verify HEAD)
+    welder_git(commit_date log -1 --format=%cs)
+    welder_git(tag describe --tags)
+    if(tag MATCHES "v([0-9]+)[.]([0-9]+)[.]([0-9]+)")
+      set(WELDER_MAJOR_VERSION "${CMAKE_MATCH_1}")
+      set(WELDER_MINOR_VERSION "${CMAKE_MATCH_2}")
+      set(WELDER_PATCH_VERSION "${CMAKE_MATCH_3}")
+    endif()
+  endif()
+  string(SUBSTRING "${WELDER_CHANGESET}" 0 12 WELDER_SHORT_CHANGESET)
+  set(WELDER_CHANGESET_DATE "\"${commit_date}\"")
+
+  # Native Windows builds load assets from disk.
+  foreach(app WelderEditor WelderLauncher)
+    file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/Code/Libraries/Projects/${app}/VirtualFileSystem.cpp"
+      CONTENT "unsigned char VirtualFileSystemData[] = {0};
+unsigned int VirtualFileSystemSize = 1;
+")
+  endforeach()
+endif()
+
 add_definitions(-DWelderMsSinceEpoch=${WELDER_MS_SINCE_EPOCH})
 add_definitions(-DWelderBranchName="${WELDER_BRANCH}")
 add_definitions(-DWelderRevisionId=${WELDER_REVISION})
@@ -173,3 +237,38 @@ set(CMAKE_EXE_LINKER_FLAGS_MINSIZEREL         "${CMAKE_EXE_LINKER_FLAGS_MINSIZER
 #add_subdirectory(Libraries/Platform/${WELDER_PLATFORM})
 
 add_subdirectory(Code)
+
+if(WELDER_WINDOWS_BUILD)
+  add_custom_target(WelderPrebuilt
+    COMMAND WelderEditor -CopyPrebuiltContent -Exit
+    COMMAND WelderLauncher -CopyPrebuiltContent -Exit
+    DEPENDS WelderEditor WelderLauncher
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    VERBATIM)
+
+  # Doxygen is optional and only runs on request.
+  add_custom_target(WelderDocs)
+  file(READ "${CMAKE_SOURCE_DIR}/Documentation/Doxyfile" doxy_config)
+  file(GLOB libraries LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/Code/Libraries/*")
+  foreach(lib IN LISTS libraries)
+    if(IS_DIRECTORY "${lib}")
+      get_filename_component(name "${lib}" NAME)
+      set(output "${CMAKE_BINARY_DIR}/Documentation/${name}")
+      file(CONFIGURE OUTPUT "${output}/Doxyfile"
+        CONTENT "${doxy_config}\nINPUT=\"${lib}\"\nOUTPUT_DIRECTORY=\"${output}\"\nWARN_LOGFILE=\"${output}/warnings.log\"\n" @ONLY)
+      add_custom_command(TARGET WelderDocs POST_BUILD
+        COMMAND doxygen "${output}/Doxyfile" WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" VERBATIM)
+    endif()
+  endforeach()
+
+  add_custom_target(WelderPackages
+    COMMAND "${CMAKE_COMMAND}"
+      "-DWelderEditor=$<TARGET_FILE_DIR:WelderEditor>"
+      "-DWelderLauncher=$<TARGET_FILE_DIR:WelderLauncher>"
+      "-Dversion=${WELDER_MAJOR_VERSION}.${WELDER_MINOR_VERSION}.${WELDER_PATCH_VERSION}.${WELDER_REVISION}"
+      "-Drevision=${WELDER_REVISION}"
+      -P "${WELDER_CMAKE_DIR}/WindowsPackages.cmake"
+    DEPENDS WelderEditor WelderLauncher
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    VERBATIM)
+endif()

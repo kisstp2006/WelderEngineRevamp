@@ -1,6 +1,7 @@
 // MIT Licensed (see LICENSE.md).
 #pragma once
 
+#include <type_traits>
 #include <utility>
 #include <typeinfo>
 #include "Utility/Typedefs.hpp"
@@ -960,22 +961,10 @@ struct has_copy_constructor : std::is_copy_constructible<T>
 // has_move_constructor
 //
 
-/// has_move_constructor_helper helper class
+/// Test the argument actually passed by MoveConstructObject. ZeroMove uses
+/// MoveReference for classes and passes scalar values directly.
 template <typename T>
-struct has_move_constructor_helper
-{
-  template <typename T2>
-  static yes Test(int param[sizeof(::new T2(*((MoveReference<T2>*)nullptr)))]);
-  template <typename T2>
-  static no Test(...);
-
-  static const bool value = (sizeof(Test<T>(0)) == sizeof(yes));
-};
-
-/// Provides a constant defined as true if T has a move constructor, else
-/// defined as false
-template <typename T>
-struct has_move_constructor : public integral_constant<bool, (has_move_constructor_helper<T>::value)>
+struct has_move_constructor : std::is_constructible<T, decltype(ZeroMove(std::declval<T&>()))>
 {
 };
 

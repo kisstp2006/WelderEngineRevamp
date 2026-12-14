@@ -550,7 +550,7 @@ template <typename T>
 struct ZeroSharedTemplate has_equality_operator_helper
 {
   template <typename T2>
-  static yes Test(int param[sizeof(*((T2*)nullptr) == *((T2*)nullptr))]);
+  static auto Test(int) -> decltype(std::declval<const T2&>() == std::declval<const T2&>(), yes{});
   template <typename T2>
   static inline no Test(...);
 

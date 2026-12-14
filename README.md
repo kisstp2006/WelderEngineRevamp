@@ -44,18 +44,34 @@ Component-based architecture applied across the engine in the form of :
 
 # Building
 
-Building on Windows:
-- Install CMake and Node.js
-- Run the following in cmd:
+## Windows x64
 
-```shell
-git clone https://github.com/WelderFoundation/WelderEngineRevamp.git
+Install Visual Studio 2022 or 2026 (Build Tools is enough) with **Desktop development with C++**, the Windows SDK and CMake tools for Windows. The batch file looks for the CMake bundled with Visual Studio, then a standalone CMake installation (3.25.1+ for VS 2022, 4.2+ for VS 2026).
+
+Clone the repository with its dependencies once in Command Prompt.
+
+```bat
+git clone --recurse-submodules https://github.com/kisstp2006/WelderEngineRevamp.git
 cd WelderEngineRevamp
-git submodule update --init --recursive
-npm install
-
-# Specify builder if not using the default. Ex: --builder="Visual Studio 17 2022"
-node index.js cmake
-
-.\Build\<target>\Welder.sln
+build.bat
 ```
+
+For an existing checkout missing dependencies, run `git submodule update --init --recursive` once. With the sources present, double-click `build.bat` or run it from Command Prompt. Git is optional for build metadata. Without it, the revision defaults to zero.
+
+| Command | Result |
+| --- | --- |
+| `build.bat` | Configure and build the editor and launcher in Release mode |
+| `build.bat Debug` | Build with debugging enabled |
+| `build.bat Release configure` | Generate the Visual Studio solution only |
+| `build.bat Release pack` | Build and create editor and launcher ZIPs, including any existing prebuilt content |
+| `build.bat Release prebuilt` | Build and run both applications to generate prebuilt content |
+| `build.bat Release docs` | Generate API documentation with Doxygen installed on PATH |
+| `build.bat Release all` | Build, generate prebuilt content, package both applications and generate documentation if Doxygen is available |
+
+The first argument also accepts `RelWithDebInfo` and `MinSizeRel`. Each configuration has its own output directory. The first configuration can take several minutes while CMake checks external libraries.
+
+Release outputs are in `Build\Win64-Release` under the following paths.
+
+- `Code\Libraries\Projects\WelderEditor\Release\WelderEditor.exe`
+- `Code\Libraries\Projects\WelderLauncher\Release\WelderLauncher.exe`
+- `Packages\` for ZIP archives
